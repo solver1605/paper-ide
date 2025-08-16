@@ -1,0 +1,903 @@
+openapi: 3.0.3
+info:
+  title: Paper IDE API
+  description: |
+    # Paper IDE - AI-Powered Research Assistant API
+    
+    The Paper IDE API provides comprehensive functionality for academic paper management, 
+    AI-powered analysis, and innovative dependency tree generation.
+    
+    ## Key Features
+    
+    ### 🔬 Paper Management
+    - Upload, process, and analyze academic papers
+    - Extract metadata and full text from PDFs
+    - Semantic search and filtering
+    
+    ### 🌳 Dependency Trees  
+    - AI-powered citation extraction and analysis
+    - Interactive dependency graph generation
+    - Smart prerequisite identification
+    - Optimized reading order recommendations
+    
+    ### 🤖 AI Analysis
+    - Automated paper summarization
+    - Key insights extraction  
+    - Context-aware Q&A
+    - Code generation from paper descriptions
+    
+    ### 📓 Jupyter Integration
+    - Notebook creation and management
+    - Code execution with multiple kernels
+    - Paper context integration
+    
+    ## Authentication
+    API uses Bearer token authentication. Include your token in the Authorization header:
+    ```
+    Authorization: Bearer your-token-here
+    ```
+    
+  version: 1.0.0
+  contact:
+    name: Paper IDE Support
+    email: support@paper-ide.com
+    url: https://paper-ide.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.paper-ide.com
+    description: Production server
+
+tags:
+  - name: papers
+    description: Paper management and processing
+  - name: dependencies
+    description: Paper dependency analysis and trees
+  - name: chat
+    description: AI-powered Q&A and conversations
+  - name: notebooks
+    description: Jupyter notebook integration
+  - name: system
+    description: System health and information
+
+paths:
+  # System endpoints
+  /:
+    get:
+      tags: [system]
+      summary: API Information
+      description: Get basic API information and available features
+      responses:
+        200:
+          description: API information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Paper IDE API
+                  version:
+                    type: string
+                    example: "1.0.0"
+                  features:
+                    type: array
+                    items:
+                      type: string
+                    example:
+                      - Paper analysis and summarization
+                      - Dependency tree generation
+                      - Interactive Q&A
+                      - Code generation
+                      - Jupyter notebook integration
+
+  /health:
+    get:
+      tags: [system]
+      summary: Health Check
+      description: Check API health status
+      responses:
+        200:
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  # Papers endpoints
+  /api/v1/papers/:
+    get:
+      tags: [papers]
+      summary: List Papers
+      description: |
+        Get a paginated list of papers with optional filtering and search capabilities.
+        
+        ### Features
+        - Full-text search across titles and abstracts
+        - Pagination support
+        - Multiple sort options
+        - Filter by processing status
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-based)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          description: Number of papers per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: search
+          in: query
+          description: Search term for titles and abstracts
+          schema:
+            type: string
+        - name: processed
+          in: query
+          description: Filter by processing status
+          schema:
+            type: boolean
+      responses:
+        200:
+          description: List of papers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaperListResponse'
+
+    post:
+      tags: [papers]
+      summary: Create Paper
+      description: |
+        Create a new paper record with metadata. This endpoint accepts paper 
+        information and optionally full text content.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaperCreate'
+      responses:
+        200:
+          description: Paper created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Paper'
+        400:
+          description: Invalid input or paper already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/papers/{paper_id}:
+    get:
+      tags: [papers]
+      summary: Get Paper
+      description: Retrieve detailed information about a specific paper
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          description: Unique paper identifier
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Paper details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Paper'
+        404:
+          description: Paper not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [papers]
+      summary: Delete Paper
+      description: Permanently delete a paper and all associated data
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Paper deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Paper deleted successfully
+        404:
+          description: Paper not found
+
+  /api/v1/papers/upload:
+    post:
+      tags: [papers]
+      summary: Upload Paper PDF
+      description: |
+        Upload a PDF file and extract text and metadata automatically.
+        The system will process the PDF and create a paper record.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF file to upload
+                title:
+                  type: string
+                  description: Paper title (optional, will be extracted if not provided)
+                authors:
+                  type: string
+                  description: Comma-separated list of authors
+      responses:
+        200:
+          description: Paper uploaded and processed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Paper uploaded successfully
+                  paper_id:
+                    type: string
+                    format: uuid
+        400:
+          description: Invalid file or upload error
+
+  /api/v1/papers/{paper_id}/process:
+    post:
+      tags: [papers]
+      summary: Process Paper
+      description: |
+        Trigger AI processing for a paper to generate summary, key insights,
+        and methodology analysis.
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Paper processing completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Paper processing completed
+                  paper_id:
+                    type: string
+                    format: uuid
+
+  # Dependencies endpoints
+  /api/v1/dependencies/tree/{paper_id}:
+    get:
+      tags: [dependencies]
+      summary: Get Dependency Tree
+      description: |
+        Generate and retrieve the complete dependency tree for a paper,
+        showing all cited papers and their relationships.
+        
+        ### Features
+        - Interactive graph structure with nodes and edges
+        - Relationship type classification (prerequisite, builds_upon, extends, citation)
+        - Importance scoring for each dependency
+        - Reading order recommendations
+        - Dependency insights and statistics
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: max_depth
+          in: query
+          description: Maximum depth of dependency tree
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+            default: 2
+        - name: include_second_level
+          in: query
+          description: Include second-level dependencies
+          schema:
+            type: boolean
+            default: false
+      responses:
+        200:
+          description: Dependency tree data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyTree'
+        404:
+          description: Paper not found
+        500:
+          description: Error building dependency tree
+
+  /api/v1/dependencies/extract-citations/{paper_id}:
+    post:
+      tags: [dependencies]
+      summary: Extract Citations
+      description: |
+        Extract citations from a paper's full text and create dependency
+        relationships. This is typically run as a background process.
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Citation extraction started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Citation extraction started
+                  paper_id:
+                    type: string
+                    format: uuid
+        400:
+          description: Paper full text not available
+        404:
+          description: Paper not found
+
+  /api/v1/dependencies/reading-order/{paper_id}:
+    get:
+      tags: [dependencies]
+      summary: Get Reading Order
+      description: |
+        Get the recommended reading order for understanding a paper,
+        based on dependency analysis and prerequisite identification.
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: max_papers
+          in: query
+          description: Maximum number of papers in reading order
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        200:
+          description: Reading order recommendations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadingOrder'
+
+  /api/v1/dependencies/prerequisites/{paper_id}:
+    get:
+      tags: [dependencies]
+      summary: Get Prerequisites Analysis
+      description: |
+        Get detailed analysis of prerequisite papers that should be read
+        before attempting to understand the target paper.
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Prerequisites analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrerequisiteAnalysis'
+
+  /api/v1/dependencies/stats/{paper_id}:
+    get:
+      tags: [dependencies]
+      summary: Get Dependency Statistics
+      description: Get statistics about paper dependencies and citations
+      parameters:
+        - name: paper_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Dependency statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyStats'
+
+  # Chat endpoints
+  /api/v1/chat/:
+    get:
+      tags: [chat]
+      summary: List Chat Sessions
+      description: Get all chat sessions for the current user
+      responses:
+        200:
+          description: List of chat sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Chat API placeholder
+
+    post:
+      tags: [chat]
+      summary: Create Chat Session
+      description: Create a new chat session for a paper
+      responses:
+        200:
+          description: Chat session created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Create chat session placeholder
+
+  # Notebook endpoints
+  /api/v1/notebooks/:
+    get:
+      tags: [notebooks]
+      summary: List Notebooks
+      description: Get all notebooks for the current user
+      responses:
+        200:
+          description: List of notebooks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Notebooks API placeholder
+
+    post:
+      tags: [notebooks]
+      summary: Create Notebook
+      description: Create a new notebook
+      responses:
+        200:
+          description: Notebook created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Create notebook placeholder
+
+components:
+  schemas:
+    # Core Models
+    Paper:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique paper identifier
+        title:
+          type: string
+          description: Paper title
+        authors:
+          type: array
+          items:
+            type: string
+          description: List of author names
+        abstract:
+          type: string
+          description: Paper abstract
+        arxiv_id:
+          type: string
+          nullable: true
+          description: arXiv identifier
+        venue:
+          type: string
+          nullable: true
+          description: Publication venue
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp
+        processed:
+          type: boolean
+          description: Whether paper has been AI processed
+        dependencies_extracted:
+          type: boolean
+          description: Whether citations have been extracted
+        summary:
+          type: string
+          nullable: true
+          description: AI-generated summary
+        key_insights:
+          type: array
+          items:
+            type: string
+          nullable: true
+          description: AI-extracted key insights
+        methodology:
+          type: string
+          nullable: true
+          description: Methodology description
+      required:
+        - id
+        - title
+        - authors
+        - abstract
+        - created_at
+        - processed
+        - dependencies_extracted
+
+    PaperCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          description: Paper title
+        authors:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          description: List of author names
+        abstract:
+          type: string
+          minLength: 1
+          description: Paper abstract
+        arxiv_id:
+          type: string
+          nullable: true
+          description: arXiv identifier
+        venue:
+          type: string
+          nullable: true
+          description: Publication venue
+        full_text:
+          type: string
+          nullable: true
+          description: Full paper text
+      required:
+        - title
+        - authors
+        - abstract
+
+    PaperListResponse:
+      type: object
+      properties:
+        papers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Paper'
+        total:
+          type: integer
+          description: Total number of papers
+        page:
+          type: integer
+          description: Current page number
+        size:
+          type: integer
+          description: Number of papers per page
+      required:
+        - papers
+        - total
+        - page
+        - size
+
+    # Dependency Models
+    DependencyNode:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Paper ID
+        title:
+          type: string
+          description: Paper title
+        authors:
+          type: array
+          items:
+            type: string
+          description: Author names
+        year:
+          type: integer
+          nullable: true
+          description: Publication year
+        type:
+          type: string
+          enum: [root, dependency, second_level_dependency]
+          description: Node type in dependency tree
+        importance_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Importance score for this dependency
+        is_prerequisite:
+          type: boolean
+          description: Whether this is a prerequisite paper
+      required:
+        - id
+        - title
+        - authors
+        - type
+        - is_prerequisite
+
+    DependencyEdge:
+      type: object
+      properties:
+        source:
+          type: string
+          format: uuid
+          description: Source paper ID
+        target:
+          type: string
+          format: uuid
+          description: Target paper ID
+        relationship_type:
+          type: string
+          enum: [citation, builds_upon, extends, prerequisite]
+          description: Type of relationship
+        importance_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Importance of this relationship
+        is_prerequisite:
+          type: boolean
+          description: Whether target is prerequisite for source
+        context:
+          type: string
+          nullable: true
+          description: Context where relationship was identified
+        concept_similarity:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Semantic similarity score
+      required:
+        - source
+        - target
+        - relationship_type
+        - importance_score
+        - is_prerequisite
+        - concept_similarity
+
+    DependencyTree:
+      type: object
+      properties:
+        paper_id:
+          type: string
+          format: uuid
+          description: Root paper ID
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependencyNode'
+          description: All nodes in the dependency graph
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependencyEdge'
+          description: All edges in the dependency graph
+        reading_order:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Recommended reading order (paper IDs)
+        insights:
+          type: object
+          properties:
+            total_dependencies:
+              type: integer
+              description: Total number of dependencies
+            prerequisite_count:
+              type: integer
+              description: Number of prerequisite papers
+            key_foundational_papers:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  importance:
+                    type: number
+                    format: float
+                  context:
+                    type: string
+            reading_complexity:
+              type: string
+              enum: [low, medium, high]
+              description: Complexity level for understanding this paper
+          description: AI-generated insights about dependency structure
+      required:
+        - paper_id
+        - nodes
+        - edges
+        - reading_order
+        - insights
+
+    ReadingOrder:
+      type: object
+      properties:
+        paper_id:
+          type: string
+          format: uuid
+        reading_order:
+          type: array
+          items:
+            type: object
+            properties:
+              paper_id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              is_prerequisite:
+                type: boolean
+              importance_score:
+                type: number
+                format: float
+        total_papers:
+          type: integer
+        complexity:
+          type: string
+          enum: [low, medium, high]
+      required:
+        - paper_id
+        - reading_order
+        - total_papers
+        - complexity
+
+    PrerequisiteAnalysis:
+      type: object
+      properties:
+        paper_id:
+          type: string
+          format: uuid
+        prerequisites:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependencyNode'
+        reading_complexity:
+          type: string
+          enum: [low, medium, high]
+        estimated_reading_time:
+          type: integer
+          description: Estimated reading time in minutes
+      required:
+        - paper_id
+        - prerequisites
+        - reading_complexity
+        - estimated_reading_time
+
+    DependencyStats:
+      type: object
+      properties:
+        paper_id:
+          type: string
+          format: uuid
+        direct_dependencies:
+          type: integer
+          description: Number of papers this paper cites
+        papers_depending_on_this:
+          type: integer
+          description: Number of papers that cite this paper
+        prerequisites:
+          type: integer
+          description: Number of prerequisite papers
+        processed:
+          type: boolean
+          description: Whether dependencies have been extracted
+      required:
+        - paper_id
+        - direct_dependencies
+        - papers_depending_on_this
+        - prerequisites
+        - processed
+
+    # Error Models
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+          description: Error message
+        code:
+          type: string
+          description: Error code
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp
+      required:
+        - detail
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token for authentication
+
+security:
+  - BearerAuth: []
+
+# Example usage and code snippets
+externalDocs:
+  description: Paper IDE Documentation
+  url: https://docs.paper-ide.com
